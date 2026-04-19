@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Wax & Words — Love Letter Generator</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,300;1,400;1,600&family=Josefin+Sans:wght@300;400;600;700&family=Space+Mono&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --cream: #FFF9F0;
+            --ink: #1a1a1a;
+            --wine: #6B2737;
+            --wine-glow: rgba(107,39,55,0.3);
+            --gold: #C9A96E;
+            --gold-light: rgba(201,169,110,0.2);
+            --blush: #F2D7D9;
+            --parch: #F5EDDE;
+            --shadow: rgba(30,20,10,0.08);
+            --fh: 'Cormorant Garamond', serif;
+            --fu: 'Josefin Sans', sans-serif;
+            --fm: 'Space Mono', monospace;
+        }
+        *{margin:0;padding:0;box-sizing:border-box;}
+        html,body{width:100%;height:100%;overflow:hidden;background:var(--cream);color:var(--ink);font-family:var(--fu);}
+        
+        canvas#petals{position:fixed;inset:0;pointer-events:none;z-index:1;}
+
+        .page{position:fixed;inset:0;display:none;flex-direction:column;z-index:10;overflow-y:auto;overflow-x:hidden;}
+        .page.active{display:flex;}
+
+        /* ===== GLOBAL ELEMENTS ===== */
+        .grain{position:fixed;inset:0;pointer-events:none;z-index:999;opacity:0.03;background:url('data:image/svg+xml,<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3"/></filter><rect width="200" height="200" filter="url(%23n)"/></svg>');background-size:100px;}
+
+        .section-tag{font-family:var(--fu);font-size:0.65rem;letter-spacing:6px;text-transform:uppercase;color:var(--gold);margin-bottom:20px;}
+
+        /* ===== PAGE 1 — HOOK ===== */
+        #p1{justify-content:center;align-items:center;text-align:center;padding:40px;position:relative;}
+        
+        .p1-deco{position:absolute;inset:0;overflow:hidden;pointer-events:none;}
+        .corner-line{position:absolute;width:120px;height:120px;border:1px solid var(--gold-light);}
+        .corner-line.tl{top:30px;left:30px;border-right:none;border-bottom:none;}
+        .corner-line.tr{top:30px;right:30px;border-left:none;border-bottom:none;}
+        .corner-line.bl{bottom:30px;left:30px;border-right:none;border-top:none;}
+        .corner-line.br{bottom:30px;right:30px;border-left:none;border-top:none;}
+
+        .p1-rose{width:60px;height:60px;margin-bottom:40px;opacity:0.7;}
+        .p1-rose svg{width:100%;height:100%;}
+
+        .p1-title{font-family:var(--fh);font-size:clamp(2.5rem,6vw,5rem);font-weight:300;line-height:1.15;color:var(--ink);margin-bottom:15px;letter-spacing:-1px;}
+        .p1-title em{font-weight:600;font-style:italic;color:var(--wine);}
+        .p1-sub{font-family:var(--fh);font-size:1.3rem;font-weight:300;font-style:italic;color:#888;margin-bottom:50px;max-width:400px;}
+
+        .p1-cta{
+            font-family:var(--fu);font-size:0.85rem;letter-spacing:4px;text-transform:uppercase;
+            padding:18px 45px;background:var(--wine);color:var(--cream);border:none;cursor:pointer;
+            position:relative;transition:all 0.4s;overflow:hidden;
+        }
+        .p1-cta::before{content:'';position:absolute;inset:4px;border:1px solid rgba(255,255,255,0.15);transition:0.3s;}
+        .p1-cta:hover{background:#4a1a24;box-shadow:0 15px 40px var(--wine-glow);transform:translateY(-2px);}
+        .p1-cta:hover::before{inset:6px;}
+
+        .p1-scroll-hint{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);font-size:0.7rem;letter-spacing:3px;color:#bbb;animation:fadeHint 2s infinite alternate;}
+        @keyframes fadeHint{from{opacity:0.3}to{opacity:1}}
+
+        /* ===== PAGE 2 — CONFIG ===== */
+        #p2{align-items:center;padding:60px 20px;background:var(--cream);}
+
+        .p2-grid{display:grid;grid-template-columns:1fr 1fr;gap:40px;max-width:900px;width:100%;}
+        @media(max-width:700px){.p2-grid{grid-template-columns:1fr;}}
+
+        /* Left — Tone Picker */
+        .tone-panel{display:flex;flex-direction:column;gap:0;}
+        .tone-opt{
+            display:flex;align-items:center;gap:20px;padding:20px 25px;cursor:pointer;
+            border-bottom:1px solid rgba(0,0,0,0.05);transition:all 0.3s;position:relative;
+        }
+        .tone-opt:first-child{border-top:1px solid rgba(0,0,0,0.05);}
+        .tone-opt::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:transparent;transition:0.3s;}
+        .tone-opt:hover{background:rgba(0,0,0,0.02);}
+        .tone-opt.active::before{background:var(--wine);}
+        .tone-opt.active{background:var(--gold-light);}
+
+        .tone-dot{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0;box-shadow:0 4px 10px rgba(0,0,0,0.1);}
+        .tone-info{display:flex;flex-direction:column;}
+        .tone-name{font-family:var(--fh);font-size:1.3rem;font-weight:600;}
+        .tone-desc{font-size:0.75rem;color:#999;margin-top:2px;}
+
+        /* Right — Form */
+        .form-panel{display:flex;flex-direction:column;gap:0;}
+        .form-field{display:flex;flex-direction:column;padding:20px 0;border-bottom:1px solid rgba(0,0,0,0.05);}
+        .form-field:first-child{padding-top:0;}
+        .f-label{font-family:var(--fh);font-size:1rem;font-style:italic;color:#999;margin-bottom:8px;}
+        .f-inp{
+            background:transparent;border:none;border-bottom:1.5px solid #ddd;padding:8px 0;
+            font-family:var(--fh);font-size:1.6rem;font-weight:300;color:var(--ink);outline:none;transition:0.3s;width:100%;
+        }
+        .f-inp:focus{border-bottom-color:var(--wine);}
+        .f-inp::placeholder{color:#ccc;font-style:italic;}
+
+        .p2-submit{
+            margin-top:40px;align-self:stretch;padding:18px;font-family:var(--fu);font-size:0.85rem;
+            letter-spacing:4px;text-transform:uppercase;background:var(--ink);color:var(--cream);
+            border:none;cursor:pointer;transition:0.3s;
+        }
+        .p2-submit:hover{background:var(--wine);box-shadow:0 10px 30px var(--wine-glow);}
+
+        /* ===== PAGE 3 — REVEAL ===== */
+        #p3{background:var(--parch);align-items:center;justify-content:flex-start;padding:0;}
+
+        .envelope-wrapper{
+            width:100%;max-width:600px;margin:0 auto;padding:50px 20px 30px;
+            display:flex;flex-direction:column;align-items:center;position:relative;
+        }
+
+        /* Envelope */
+        .env{
+            width:100%;max-width:500px;height:280px;position:relative;perspective:800px;margin-bottom:0;
+            filter:drop-shadow(0 20px 40px rgba(0,0,0,0.15));
+        }
+        .env-body{position:absolute;inset:0;background:linear-gradient(to bottom,#e8dcc8,#ddd0bc);border-radius:4px;z-index:2;}
+        .env-flap{
+            position:absolute;top:0;left:0;right:0;height:140px;z-index:10;
+            background:linear-gradient(to bottom, #d4c4a8, #c9b999);
+            clip-path:polygon(0 0, 100% 0, 50% 100%);
+            transform-origin:top center;transition:transform 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .env-inner-shadow{
+            position:absolute;top:0;left:0;right:0;height:140px;z-index:3;
+            clip-path:polygon(0 0, 100% 0, 50% 100%);
+            background:linear-gradient(to bottom, rgba(0,0,0,0.1), transparent);
+        }
+        .env-seal{
+            position:absolute;top:60%;left:50%;transform:translate(-50%,-50%);
+            width:50px;height:50px;border-radius:50%;
+            background:radial-gradient(circle at 40% 40%, #8b3a3a, #5a1a1a);
+            z-index:5;display:flex;align-items:center;justify-content:center;
+            font-size:1.2rem;color:rgba(255,255,255,0.6);
+            box-shadow:0 3px 8px rgba(0,0,0,0.3),inset 0 1px 3px rgba(255,255,255,0.2);
+            transition:opacity 0.5s;
+        }
+
+        .env.opened .env-flap{transform:rotateX(-180deg);}
+        .env.opened .env-seal{opacity:0;}
+
+        /* Letter Paper */
+        .letter{
+            width:90%;max-width:480px;background:#FFFDF7;padding:50px 40px;
+            box-shadow:0 5px 30px rgba(0,0,0,0.08);border:1px solid rgba(0,0,0,0.04);
+            position:relative;z-index:1;
+            transform:translateY(-200px);opacity:0;
+            transition:all 1.5s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .letter.visible{transform:translateY(-30px);opacity:1;}
+        
+        .letter-watermark{
+            position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+            font-family:var(--fh);font-size:8rem;color:rgba(0,0,0,0.015);pointer-events:none;font-weight:700;
+        }
+
+        .letter-to{font-family:var(--fh);font-size:1.8rem;font-weight:600;color:var(--wine);margin-bottom:25px;}
+        .letter-body{font-family:var(--fh);font-size:1.35rem;font-weight:300;line-height:2;color:#333;min-height:200px;white-space:pre-wrap;}
+        .letter-sign{font-family:var(--fh);font-size:1.2rem;font-style:italic;color:#999;margin-top:30px;text-align:right;}
+
+        .p3-actions{
+            display:flex;gap:15px;flex-wrap:wrap;justify-content:center;
+            padding:20px;opacity:0;transition:opacity 1s;margin-bottom:20px;
+        }
+        .p3-btn{
+            padding:14px 28px;font-family:var(--fu);font-size:0.75rem;letter-spacing:3px;
+            text-transform:uppercase;border:1px solid #ccc;background:transparent;color:#555;
+            cursor:pointer;transition:0.3s;
+        }
+        .p3-btn:hover{border-color:var(--wine);color:var(--wine);}
+        .p3-btn.fill{background:var(--ink);color:var(--cream);border-color:var(--ink);}
+        .p3-btn.fill:hover{background:var(--wine);border-color:var(--wine);}
+        .p3-btn.danger{border-color:#c0392b;color:#c0392b;}
+        .p3-btn.danger:hover{background:#c0392b;color:#fff;}
+
+        .share-panel{
+            display:flex;gap:12px;flex-wrap:wrap;justify-content:center;
+            padding:0 20px 40px;opacity:0;transition:opacity 1s;
+        }
+        .share-btn{
+            display:flex;align-items:center;gap:8px;padding:12px 22px;border-radius:50px;
+            font-family:var(--fu);font-size:0.75rem;letter-spacing:2px;text-transform:uppercase;
+            border:none;cursor:pointer;transition:0.3s;color:#fff;
+        }
+        .share-btn:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,0.15);}
+        .share-btn.wa{background:#25D366;}
+        .share-btn.tw{background:#1DA1F2;}
+        .share-btn.cp{background:#555;}
+        .share-btn svg{width:16px;height:16px;fill:currentColor;}
+
+        .toast{
+            position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(80px);
+            background:var(--ink);color:var(--cream);padding:14px 30px;border-radius:8px;
+            font-family:var(--fu);font-size:0.85rem;letter-spacing:2px;z-index:500;
+            transition:transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);pointer-events:none;
+        }
+        .toast.show{transform:translateX(-50%) translateY(0);}
+
+        /* Received letter overlay */
+        .received-overlay{
+            position:fixed;inset:0;background:var(--parch);z-index:300;display:none;
+            flex-direction:column;align-items:center;justify-content:flex-start;
+            padding:50px 20px;overflow-y:auto;
+        }
+        .received-overlay.active{display:flex;}
+        .received-tag{font-family:var(--fu);font-size:0.6rem;letter-spacing:6px;text-transform:uppercase;color:var(--gold);margin-bottom:15px;}
+        .received-title{font-family:var(--fh);font-size:2rem;font-weight:300;color:var(--ink);margin-bottom:30px;text-align:center;}
+        .received-letter{
+            background:#FFFDF7;padding:50px 40px;max-width:500px;width:100%;
+            box-shadow:0 10px 40px rgba(0,0,0,0.08);border:1px solid rgba(0,0,0,0.04);
+            font-family:var(--fh);position:relative;
+        }
+        .received-letter .letter-watermark{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:8rem;color:rgba(0,0,0,0.015);pointer-events:none;font-weight:700;}
+        .received-to{font-size:1.8rem;font-weight:600;color:var(--wine);margin-bottom:25px;}
+        .received-body{font-size:1.35rem;font-weight:300;line-height:2;color:#333;white-space:pre-wrap;}
+        .received-sign{font-size:1.2rem;font-style:italic;color:#999;margin-top:30px;text-align:right;}
+        .received-cta{
+            margin-top:30px;padding:18px 45px;background:var(--wine);color:var(--cream);
+            border:none;font-family:var(--fu);font-size:0.85rem;letter-spacing:4px;
+            text-transform:uppercase;cursor:pointer;transition:0.3s;
+        }
+        .received-cta:hover{background:#4a1a24;box-shadow:0 10px 30px var(--wine-glow);}
+
+        /* Breakup override */
+        #p3.breakup{background:#111;}
+        #p3.breakup .letter{background:#0d0d0d;border:1px solid #300;box-shadow:0 0 60px rgba(200,0,0,0.1);}
+        #p3.breakup .letter-to{color:#c0392b;}
+        #p3.breakup .letter-body{color:#e74c3c;font-family:var(--fm);font-size:1rem;line-height:1.8;}
+        #p3.breakup .letter-sign{color:#555;}
+        #p3.breakup .letter-watermark{color:rgba(255,0,0,0.03);}
+        #p3.breakup .p3-btn{border-color:#333;color:#555;}
+
+        /* ===== PAGE 4 — COMMUNITY ===== */
+        #p4{background:#FDFAF4;padding:60px 20px;align-items:center;}
+
+        .clothesline{
+            position:relative;width:100%;max-width:900px;height:350px;margin:30px 0;
+        }
+        .rope{position:absolute;top:80px;left:0;right:0;height:0;border-top:2px solid #c9b999;}
+        .rope::before,.rope::after{content:'';position:absolute;top:-6px;width:12px;height:12px;border-radius:50%;background:#c9b999;}
+        .rope::before{left:-6px;}
+        .rope::after{right:-6px;}
+
+        .hang-env{
+            position:absolute;top:82px;width:130px;cursor:pointer;transition:0.3s;
+            transform-origin:top center;animation:dangle 5s ease-in-out infinite alternate;
+        }
+        .hang-env:hover{transform:scale(1.08) rotate(0deg) !important;filter:brightness(1.05);z-index:20;}
+        @keyframes dangle{0%{transform:rotate(-3deg)}100%{transform:rotate(3deg)}}
+
+        .hang-pin{width:8px;height:22px;background:linear-gradient(to bottom,#a8896a,#8b7355);border-radius:3px;margin:0 auto 0;position:relative;z-index:5;}
+        .hang-card{
+            width:130px;padding:20px 15px;background:#fff;
+            box-shadow:0 8px 20px rgba(0,0,0,0.08);text-align:center;border:1px solid rgba(0,0,0,0.04);
+        }
+        .hang-icon{font-size:1.5rem;margin-bottom:8px;}
+        .hang-label{font-family:var(--fh);font-size:1rem;font-weight:600;color:var(--ink);}
+        .hang-sub{font-size:0.65rem;color:#aaa;margin-top:4px;text-transform:uppercase;letter-spacing:2px;}
+
+        .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:200;display:none;justify-content:center;align-items:center;padding:20px;backdrop-filter:blur(4px);}
+        .modal-card{background:#FFFDF7;padding:50px 40px;max-width:500px;width:100%;position:relative;font-family:var(--fh);font-size:1.3rem;line-height:1.9;white-space:pre-wrap;box-shadow:0 30px 60px rgba(0,0,0,0.3);}
+        .modal-close{position:absolute;top:15px;right:20px;font-size:1.5rem;cursor:pointer;color:#aaa;font-family:sans-serif;transition:0.2s;}
+        .modal-close:hover{color:var(--wine);}
+
+        @media(max-width:500px){
+            .letter{padding:30px 25px;}
+            .env{height:220px;}
+        }
+    </style>
+</head>
+<body>
+
+<div class="grain"></div>
+<canvas id="petals"></canvas>
+
+<!-- ===== PAGE 1 ===== -->
+<div class="page active" id="p1">
+    <div class="p1-deco">
+        <div class="corner-line tl"></div><div class="corner-line tr"></div>
+        <div class="corner-line bl"></div><div class="corner-line br"></div>
+    </div>
+
+    <div class="section-tag">Wax & Words</div>
+
+    <div class="p1-rose">
+        <svg viewBox="0 0 100 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <line x1="50" y1="55" x2="50" y2="115" stroke="#5a7a5a" stroke-width="2.5"/>
+            <ellipse cx="35" cy="85" rx="12" ry="6" fill="#6b8f6b" transform="rotate(-30 35 85)"/>
+            <ellipse cx="65" cy="75" rx="10" ry="5" fill="#6b8f6b" transform="rotate(25 65 75)"/>
+            <ellipse cx="50" cy="35" rx="18" ry="22" fill="#8b3a3a"/>
+            <ellipse cx="40" cy="30" rx="14" ry="18" fill="#a04050" transform="rotate(-15 40 30)"/>
+            <ellipse cx="60" cy="32" rx="13" ry="17" fill="#943545" transform="rotate(15 60 32)"/>
+            <ellipse cx="50" cy="25" rx="10" ry="12" fill="#b84a5a"/>
+        </svg>
+    </div>
+
+    <h1 class="p1-title">Some things are<br>better <em>said right.</em></h1>
+    <p class="p1-sub">Let an algorithm articulate what your heart already knows.</p>
+
+    <button class="p1-cta" id="btn-start">Write My Letter</button>
+</div>
+
+<!-- ===== PAGE 2 ===== -->
+<div class="page" id="p2">
+    <div class="section-tag" style="text-align:center;width:100%;">Compose</div>
+    <h2 style="font-family:var(--fh);font-size:2.5rem;font-weight:300;text-align:center;margin-bottom:40px;">Choose a voice.</h2>
+
+    <div class="p2-grid">
+        <!-- Tone Panel -->
+        <div class="tone-panel" id="tone-panel">
+            <div class="tone-opt active" data-tone="classic">
+                <div class="tone-dot" style="background:linear-gradient(135deg,#F2D7D9,#e8b4b8);">🌹</div>
+                <div class="tone-info"><div class="tone-name">Classic Romantic</div><div class="tone-desc">Timeless, elegant, genuine</div></div>
+            </div>
+            <div class="tone-opt" data-tone="shakespeare">
+                <div class="tone-dot" style="background:linear-gradient(135deg,#722F37,#943545);color:#fff;">💌</div>
+                <div class="tone-info"><div class="tone-name">Shakespearean</div><div class="tone-desc">Dramatic, poetic, theatrical</div></div>
+            </div>
+            <div class="tone-opt" data-tone="bollywood">
+                <div class="tone-dot" style="background:linear-gradient(135deg,#FFD54F,#FF8F00);">😂</div>
+                <div class="tone-info"><div class="tone-name">Bollywood Drama</div><div class="tone-desc">Over-the-top, cinematic, filmy</div></div>
+            </div>
+            <div class="tone-opt" data-tone="gamer">
+                <div class="tone-dot" style="background:linear-gradient(135deg,#1a1a2e,#16213e);color:#0ff;">🎮</div>
+                <div class="tone-info"><div class="tone-name">Gamer</div><div class="tone-desc">Nerdy, wholesome, 8-bit heart</div></div>
+            </div>
+            <div class="tone-opt" data-tone="scifi">
+                <div class="tone-dot" style="background:linear-gradient(135deg,#0d1b2a,#1b263b);color:#0f0;">🤓</div>
+                <div class="tone-info"><div class="tone-name">Sci-Fi Nerd</div><div class="tone-desc">Logical, cosmic, multiversal</div></div>
+            </div>
+        </div>
+
+        <!-- Form Panel -->
+        <div class="form-panel">
+            <div class="form-field">
+                <div class="f-label">Their name</div>
+                <input class="f-inp" id="inp-name" placeholder="e.g. Priya" autocomplete="off">
+            </div>
+            <div class="form-field">
+                <div class="f-label">Something they do that makes you smile</div>
+                <input class="f-inp" id="inp-t1" placeholder="e.g. hum while cooking" autocomplete="off">
+            </div>
+            <div class="form-field">
+                <div class="f-label">A small detail about them only you notice</div>
+                <input class="f-inp" id="inp-t2" placeholder="e.g. the way they tilt their head" autocomplete="off">
+            </div>
+            <div class="form-field">
+                <div class="f-label">Something ridiculous they do that you love</div>
+                <input class="f-inp" id="inp-t3" placeholder="e.g. argue with GPS directions" autocomplete="off">
+            </div>
+            <button class="p2-submit" id="btn-write">Seal & Deliver</button>
+        </div>
+    </div>
+</div>
+
+<!-- ===== PAGE 3 ===== -->
+<div class="page" id="p3">
+    <div class="envelope-wrapper">
+        <div class="section-tag">Your Letter</div>
+
+        <div class="env" id="envelope">
+            <div class="env-body"></div>
+            <div class="env-inner-shadow"></div>
+            <div class="env-flap"></div>
+            <div class="env-seal">♡</div>
+        </div>
+
+        <div class="letter" id="letter-card">
+            <div class="letter-watermark">♡</div>
+            <div class="letter-to" id="l-to"></div>
+            <div class="letter-body" id="l-body"></div>
+            <div class="letter-sign" id="l-sign"></div>
+        </div>
+
+        <div class="p3-actions" id="p3-acts">
+            <button class="p3-btn fill" id="btn-dl">Download</button>
+            <button class="p3-btn" onclick="resetAndGo('p2')">Write Another</button>
+            <button class="p3-btn danger" id="btn-breakup">I Take It Back</button>
+            <button class="p3-btn" onclick="goTo('p4')">Read Others</button>
+        </div>
+
+        <div class="share-panel" id="share-panel">
+            <button class="share-btn wa" id="btn-share-wa">
+                <svg viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+                WhatsApp
+            </button>
+            <button class="share-btn tw" id="btn-share-tw">
+                <svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+                X / Twitter
+            </button>
+            <button class="share-btn cp" id="btn-share-cp">
+                <svg viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+                Copy Link
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ===== PAGE 4 ===== -->
+<div class="page" id="p4">
+    <div class="section-tag" style="text-align:center;width:100%;">Community</div>
+    <h2 style="font-family:var(--fh);font-size:2.5rem;font-weight:300;text-align:center;margin-bottom:10px;">Letters on the Line</h2>
+    <p style="font-family:var(--fh);font-size:1.1rem;color:#999;font-style:italic;text-align:center;margin-bottom:20px;">Anonymous love, pinned for the world.</p>
+
+    <div class="clothesline" id="clothesline">
+        <div class="rope"></div>
+    </div>
+
+    <div style="text-align:center;">
+        <button class="p3-btn fill" onclick="goTo('p2')">Hang Your Own</button>
+    </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-bg" id="modal">
+    <div class="modal-card">
+        <div class="modal-close" onclick="document.getElementById('modal').style.display='none'">&times;</div>
+        <div id="modal-text"></div>
+    </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">Link copied to clipboard!</div>
+
+<!-- Received Letter Overlay -->
+<div class="received-overlay" id="received-overlay">
+    <div class="received-tag">Someone wrote you a letter</div>
+    <h2 class="received-title">A letter arrived for you.</h2>
+    <div class="received-letter">
+        <div class="letter-watermark">♡</div>
+        <div class="received-to" id="r-to"></div>
+        <div class="received-body" id="r-body"></div>
+        <div class="received-sign" id="r-sign"></div>
+    </div>
+    <button class="received-cta" id="btn-write-back">Write One Back</button>
+</div>
+
+<script>
+// ===== WARM PIANO AUDIO ENGINE =====
+let aC, reverbNode;
+function iA(){
+    if(!aC){
+        aC=new(window.AudioContext||window.webkitAudioContext)();
+        // Build convolution reverb for warmth
+        const len=aC.sampleRate*1.5, buf=aC.createBuffer(2,len,aC.sampleRate);
+        for(let ch=0;ch<2;ch++){
+            const data=buf.getChannelData(ch);
+            for(let i=0;i<len;i++) data[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.5);
+        }
+        reverbNode=aC.createConvolver(); reverbNode.buffer=buf;
+        reverbNode.connect(aC.destination);
+    }
+    if(aC.state==='suspended') aC.resume();
+}
+
+function playNote(freq, dur=2){
+    if(!aC) return; const t=aC.currentTime;
+    // Main tone = sine (warm fundamental)
+    const o1=aC.createOscillator(), o2=aC.createOscillator();
+    const g=aC.createGain();
+    o1.type='sine'; o1.frequency.value=freq;
+    o2.type='sine'; o2.frequency.value=freq*2.01; // slight detune harmonic
+    const mix=aC.createGain(); mix.gain.value=0.15; // harmonic quieter
+    o2.connect(mix);
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(0.08,t+0.02);
+    g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    o1.connect(g); mix.connect(g);
+    // Send to both dry + reverb
+    const dry=aC.createGain(); dry.gain.value=0.6;
+    const wet=aC.createGain(); wet.gain.value=0.4;
+    g.connect(dry); g.connect(wet);
+    dry.connect(aC.destination); wet.connect(reverbNode);
+    o1.start(t); o1.stop(t+dur); o2.start(t); o2.stop(t+dur);
+}
+function playChord(freqs,dur=2.5){freqs.forEach((f,i)=>setTimeout(()=>playNote(f,dur),i*120));}
+function playRomantic(){playChord([261.63,329.63,392.0,523.25],3);}
+function playSeal(){
+    // Soft thump — much gentler
+    if(!aC)return; const t=aC.currentTime;
+    const o=aC.createOscillator(),g=aC.createGain();
+    o.type='sine'; o.frequency.setValueAtTime(80,t); o.frequency.exponentialRampToValueAtTime(40,t+0.15);
+    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(0.15,t+0.01); g.gain.exponentialRampToValueAtTime(0.001,t+0.3);
+    o.connect(g); g.connect(aC.destination); o.start(t); o.stop(t+0.3);
+}
+function playPenTick(){
+    // Gentle high-frequency tap, very quiet
+    if(!aC||Math.random()>0.25)return; const t=aC.currentTime;
+    const o=aC.createOscillator(),g=aC.createGain();
+    o.type='sine'; o.frequency.value=3000+Math.random()*500;
+    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(0.008,t+0.005); g.gain.linearRampToValueAtTime(0,t+0.025);
+    o.connect(g); g.connect(aC.destination); o.start(t); o.stop(t+0.03);
+}
+
+// ===== CANVAS PETALS =====
+const cvs=document.getElementById('petals'),ctx=cvs.getContext('2d');let pts=[];
+function rs(){cvs.width=innerWidth;cvs.height=innerHeight;}
+addEventListener('resize',rs);rs();
+for(let i=0;i<25;i++)pts.push({x:Math.random()*cvs.width,y:Math.random()*cvs.height-cvs.height,s:0.3+Math.random()*0.8,r:Math.random()*360,d:Math.random()*2-1});
+(function loop(){
+    ctx.clearRect(0,0,cvs.width,cvs.height);
+    pts.forEach(p=>{
+        p.y+=p.s;p.r+=p.s*0.8;p.x+=Math.sin(p.y/80)*0.5+p.d*0.1;
+        if(p.y>cvs.height+20){p.y=-20;p.x=Math.random()*cvs.width;}
+        ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.r*Math.PI/180);
+        ctx.globalAlpha=0.25;ctx.fillStyle='#b84a5a';
+        ctx.beginPath();ctx.ellipse(0,0,4,9,0,0,Math.PI*2);ctx.fill();ctx.restore();
+    });
+    requestAnimationFrame(loop);
+})();
+
+// ===== NAV =====
+function goTo(id){
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    if(id==='p4')buildClothesline();
+}
+function resetAndGo(id){
+    document.getElementById('p3').classList.remove('breakup');
+    document.getElementById('envelope').classList.remove('opened');
+    document.getElementById('letter-card').classList.remove('visible');
+    document.getElementById('p3-acts').style.opacity=0;
+    document.getElementById('l-body').textContent='';
+    goTo(id);
+}
+
+// ===== P1 =====
+document.getElementById('btn-start').addEventListener('click',()=>{iA();playRomantic();goTo('p2');});
+
+// ===== P2 TONE =====
+let tone='classic';
+document.querySelectorAll('.tone-opt').forEach(t=>{
+    t.addEventListener('click',function(){
+        iA();playSeal();
+        document.querySelectorAll('.tone-opt').forEach(x=>x.classList.remove('active'));
+        this.classList.add('active');
+        tone=this.dataset.tone;
+    });
+});
+
+// ===== LETTER GENERATION ENGINE =====
+// Each tone has 4+ openers, 4+ middles, 4+ closers — mix & match = hundreds of combos
+const GEN = {
+    classic: {
+        openers: [
+            "I've been carrying these words around for a while now, and I think it's time I finally let them breathe.",
+            "There's no perfect way to say this, so I'll just be honest.",
+            "I don't know when it started — maybe it was always there, quietly, like a song you hum without realizing.",
+            "If I could bottle a feeling and keep it forever, it would be the way I feel when I'm around you."
+        ],
+        middles: [
+            "When you {t1}, something inside me goes completely still — like the whole world pauses just to watch you. And {t2}? I notice it every single time. It's one of my favorite things about you that you probably don't even realize.",
+            "The way you {t1} is the most natural, effortless thing — and yet it rewrites my entire day. I see {t2} and I think: this is why people write love letters. This is the reason.",
+            "I love that you {t1}. It's such a small, human thing, but it makes my chest ache in the best way. And honestly, {t2} — that's the detail I carry with me everywhere.",
+            "You probably don't notice it, but when you {t1}, the room changes. And {t2}? That's the quiet thing I memorized without meaning to."
+        ],
+        closers: [
+            "And yes, even when you {t3} — especially then — I'm reminded that loving someone means loving the whole, ridiculous, beautiful picture.",
+            "Even when you {t3}, I just think: there's no one else I'd rather be confused by.",
+            "I even love it when you {t3}. That's how I know this is real — I'd choose every weird, wonderful part of you.",
+            "The fact that you {t3} should probably annoy me. It doesn't. It just makes me fall harder."
+        ],
+        signs: ["With everything I am,","Yours, in all the ways that matter,","Completely,","Always and without question,"]
+    },
+    shakespeare: {
+        openers: [
+            "If these words doth reach thine eyes, know that they were writ in fire and sealed with trembling breath.",
+            "Hearken, my beloved — for the Muse herself hath taken my hand and placed this quill within it.",
+            "Neither sonnet nor soliloquy can contain the tempest thou hast wrought within my breast.",
+            "Let it be known across all ages that no verse was ever penned with truer devotion."
+        ],
+        middles: [
+            "When thou dost {t1}, the heavens themselves do weep at the beauty of it, for even the stars must concede to thy radiance. And mark this — {t2} — 'tis a detail woven into my very soul.",
+            "Thy grace when thou dost {t1} surpasseth all the poetry of Petrarch. And lo, {t2}! A thing so subtle, and yet it hath conquered me entirely.",
+            "To witness thee {t1} is to behold divinity made mortal. And {t2} — by the gods, this is the thread that binds my heart to thine.",
+            "The manner in which thou dost {t1} is a revelation to mine eyes. When I perceive {t2}, I am struck dumb, a fool in love beyond all reason."
+        ],
+        closers: [
+            "And even when thou dost {t3} — O, even then, my devotion stands unwavering as the northern star.",
+            "Thy habit to {t3} doth amuse and bewitch me in equal measure. I would not change a syllable of thee.",
+            "When thou dost {t3}, I do not protest. For in thy every flaw I find another reason to adore thee.",
+            "Even thy inclination to {t3} hath become dear to me, for it is thy imperfection that maketh thee perfect."
+        ],
+        signs: ["Thine, until the final curtain,","In perpetual devotion,","With a love that death cannot diminish,","Eternally thy servant and thy equal,"]
+    },
+    bollywood: {
+        openers: [
+            "Jab se tumne meri zindagi mein kadam rakha hai, background music apne aap shuru ho gaya!",
+            "Picture abhi baaki hai dost — kyunki yeh love story toh abhi start hui hai!",
+            "Main agar tumse pyaar nahi karta, toh mujhe Oscar milna chahiye because that would be the greatest acting of all time.",
+            "Yeh letter mujhe 3 din laga likhne mein — kyunki har baar tumhara naam likhte waqt main blush kar leta hoon."
+        ],
+        middles: [
+            "When you {t1}, mere dil mein koi filmi gaana bajne lagta hai. Seriously. And {t2}? Woh close-up shot hai jo director ne specially mere liye rakha hai.",
+            "Tumhara {t1} dekh ke lagta hai ki Yash Raj Films ne personally meri love story direct ki hai. And {t2}? That's the slow motion scene. Background mein petals gir rahe hain.",
+            "Jab tum {t1}, I swear violins start playing somewhere in the universe. And {t2}? That's the interval twist that hits differently every time.",
+            "You {t1} and my heart does the whole 'Chaiyya Chaiyya' on a moving train. And {t2} is the moment where the camera zooms in and even I go 'waah!'"
+        ],
+        closers: [
+            "And when you {t3}? Tab toh mujhe aur zyada pyaar aata hai. Kyunki without drama, koi Bollywood love story complete nahi hoti!",
+            "Even when you {t3} — main bas sochta hoon: yeh meri heroine hai. Flaws aur sab ke saath. PERFECT.",
+            "You {t3} and I don't even complain. Love isn't about perfection. It's about choosing the same chaos, every single day.",
+            "Tum {t3} aur mere andar ka SRK jag jaata hai — because I would stand in the rain for you any day."
+        ],
+        signs: ["Tumhara forever,","Rab ne bana di jodi,","With all the filmy feels,","Bas tumhara,"]
+    },
+    gamer: {
+        openers: [
+            "Okay so I know I'm not great at the whole 'expressing feelings' questline, but here goes.",
+            "Dear Player 2 — I need to tell you something, and no, this isn't a side quest.",
+            "I've been meaning to say this for a while, but I kept saving it for the right moment. This is the moment.",
+            "You know how some games have that one cutscene that just hits different? This letter is mine."
+        ],
+        middles: [
+            "When you {t1}, it's like finding a legendary drop in a game you'd almost given up on. And {t2}? That's your passive ability — you don't even try, and it completely wrecks me (in a good way).",
+            "Watching you {t1} gives me that same rush as a perfect combo chain. And {t2} is your hidden stat that most people can't even see — but I noticed it right away.",
+            "You {t1} and it's basically a full health restore. And {t2}? That's not even a skill you equipped. That's just your base stat, and it's absolutely OP.",
+            "Every time you {t1}, I level up emotionally. I'm currently Level 99 in 'being hopelessly in love.' And {t2}? That's the Easter egg I never get tired of finding."
+        ],
+        closers: [
+            "Even when you {t3}, I'm just like: 'this is a feature, not a bug.'",
+            "And yeah, you {t3}. But honestly? That's just your charm debuff, and I've built up total immunity.",
+            "The fact that you {t3} doesn't bother me at all. No player is perfect, and I chose this save file.",
+            "You {t3} and I just think: GG. You're the endgame content I never want to finish."
+        ],
+        signs: ["GG WP,\nPlayer 1","Your permanent co-op partner,","Ready for New Game+ with you,","Your favorite NPC (who loves you back),"]
+    },
+    scifi: {
+        openers: [
+            "Initiating emotional data transfer. Encryption level: maximum vulnerability.",
+            "I've run the simulation 14 million times. In every single timeline, I end up writing this letter.",
+            "According to my calculations, there is a 0% chance I could go another day without expressing this.",
+            "Warning: the following message contains dangerously high concentrations of genuine sentiment."
+        ],
+        middles: [
+            "When you {t1}, my neural pathways overload with serotonin at levels that should be physiologically impossible. And {t2} — I've analyzed this phenomenon 847 times. It remains unexplainable by current scientific models.",
+            "Observing you {t1} generates more energy than a small star. Preliminary scans indicate that {t2} disrupts all known quantum models of emotional restraint.",
+            "Subject demonstrates behavior classified as '{t1}.' Effect on observer: complete cognitive shutdown. Additional anomaly: {t2} — triggering recursive emotional loops with no known termination condition.",
+            "Every instance of you performing '{t1}' rewrites my core algorithm. And {t2} is a data point that defies every predictive model I've built."
+        ],
+        closers: [
+            "Even when you {t3}, my threat assessment reads: zero. My affection readings remain at critical mass.",
+            "The variable '{t3}' should register as an anomaly. Instead, it has become my favorite constant.",
+            "Your tendency to {t3} only reinforces my hypothesis: you are a beautiful, chaotic, unreproducible experiment.",
+            "You {t3}, and instead of recalibrating, I simply fall deeper. This is not a malfunction."
+        ],
+        signs: ["End transmission.\n— The one who would cross galaxies,","Quantum-entangled, always,","Across all timelines,\nYours,","Signal out.\nBut never truly gone,"]
+    }
+};
+
+function pick(arr){return arr[Math.floor(Math.random()*arr.length)];}
+
+let letterInterval;
+document.getElementById('btn-write').addEventListener('click',()=>{
+    iA();playSeal();
+
+    const rNames=['my love','you','beautiful','dear one','sunshine'];
+    const rT1=['smile at strangers','hum softly','fidget with your sleeves','laugh at your own jokes'];
+    const rT2=['the way you tilt your head when curious','how your eyes crinkle when you laugh','the tiny pause before you speak','the way you hold your cup with both hands'];
+    const rT3=['argue with autocorrect','put pineapple on pizza','steal all the blankets','narrate your life to yourself'];
+
+    const n=document.getElementById('inp-name').value.trim()||pick(rNames);
+    const t1=document.getElementById('inp-t1').value.trim()||pick(rT1);
+    const t2=document.getElementById('inp-t2').value.trim()||pick(rT2);
+    const t3=document.getElementById('inp-t3').value.trim()||pick(rT3);
+
+    const bank=GEN[tone];
+    const opener=pick(bank.openers);
+    const middle=pick(bank.middles).replace('{t1}',t1).replace('{t2}',t2);
+    const closer=pick(bank.closers).replace('{t3}',t3);
+    const sign=pick(bank.signs);
+    const fullLetter=`${opener}\n\n${middle}\n\n${closer}`;
+
+    document.getElementById('p3').classList.remove('breakup');
+    document.getElementById('envelope').classList.remove('opened');
+    document.getElementById('letter-card').classList.remove('visible');
+    document.getElementById('p3-acts').style.opacity=0;
+    document.getElementById('l-to').textContent=`My dearest ${n},`;
+    document.getElementById('l-body').textContent='';
+    document.getElementById('l-sign').textContent=sign;
+
+    goTo('p3');
+
+    // Envelope open
+    setTimeout(()=>{
+        document.getElementById('envelope').classList.add('opened');
+        playRomantic();
+    },600);
+
+    // Letter slide up
+    setTimeout(()=>{
+        document.getElementById('letter-card').classList.add('visible');
+    },1800);
+
+    // Type letter
+    setTimeout(()=>{
+        let idx=0;const el=document.getElementById('l-body');
+        clearInterval(letterInterval);
+        letterInterval=setInterval(()=>{
+            el.textContent+=fullLetter.charAt(idx);
+            playPenTick();
+            idx++;
+            if(idx>=fullLetter.length){
+                clearInterval(letterInterval);
+                document.getElementById('p3-acts').style.opacity=1;
+                document.getElementById('share-panel').style.opacity=1;
+            }
+        },25);
+    },2200);
+});
+
+// Breakup
+document.getElementById('btn-breakup').addEventListener('click',()=>{
+    iA();
+    playNote(82.41,2);playNote(103.83,2);// dark bass
+    const p3=document.getElementById('p3');
+    p3.classList.add('breakup');
+    const n=document.getElementById('inp-name').value.trim()||'whoever you are';
+    const t1=document.getElementById('inp-t1').value.trim()||'exist near me';
+
+    const BREAK=[
+        `Actually, ${n}.\n\nI lied. When you ${t1}? It's not cute. It never was.\n\nI was just being polite.\n\nConsider this letter a patch rollback.\n\n— UNSUBSCRIBED`,
+        `Dear ${n},\n\nThis is an automated notification.\n\nYour subscription to my affection has been cancelled.\n\nReason: I watched you ${t1} one too many times.\n\n— SYSTEM ADMIN`,
+        `${n},\n\nThis letter self-destructs in 10 seconds.\n\nJust kidding, but my feelings already have.\n\nYou ${t1} and I'm done pretending it's charming.\n\nGoodbye.\n\n— Management`,
+        `To: ${n}\nFrom: Reality\n\nSubject: We need to talk.\n\nAttachment: the truth.\n\nYou ${t1} and I used to think it was endearing.\n\nI have since been corrected.\n\n— Regards, Someone Who Woke Up`
+    ];
+
+    const txt=pick(BREAK);
+    document.getElementById('l-to').textContent='NOTICE OF WITHDRAWAL';
+    document.getElementById('l-sign').textContent='';
+    document.getElementById('l-body').textContent='';
+    let idx=0;
+    clearInterval(letterInterval);
+    letterInterval=setInterval(()=>{
+        document.getElementById('l-body').textContent+=txt.charAt(idx);
+        idx++;
+        if(idx>=txt.length)clearInterval(letterInterval);
+    },20);
+});
+
+// Download
+document.getElementById('btn-dl').addEventListener('click',()=>{
+    const txt=`${document.getElementById('l-to').textContent}\n\n${document.getElementById('l-body').textContent}\n\n${document.getElementById('l-sign').textContent}\n\n— Generated by Wax & Words · VishwaNova 2026`;
+    const b=new Blob([txt],{type:'text/plain'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='love_letter.txt';a.click();
+});
+
+// ===== SHARING ENGINE =====
+function getLetterData(){
+    return {
+        to: document.getElementById('l-to').textContent,
+        body: document.getElementById('l-body').textContent,
+        sign: document.getElementById('l-sign').textContent
+    };
+}
+
+function buildShareURL(){
+    const d = getLetterData();
+    const payload = btoa(unescape(encodeURIComponent(JSON.stringify(d))));
+    return window.location.origin + window.location.pathname + '#letter=' + payload;
+}
+
+function showToast(msg){
+    const t=document.getElementById('toast');
+    t.textContent=msg;
+    t.classList.add('show');
+    setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+// WhatsApp share
+document.getElementById('btn-share-wa').addEventListener('click',()=>{
+    const url=buildShareURL();
+    const text=encodeURIComponent('Someone wrote you a love letter 💌\n\n'+url);
+    window.open('https://wa.me/?text='+text,'_blank');
+});
+
+// Twitter/X share
+document.getElementById('btn-share-tw').addEventListener('click',()=>{
+    const url=buildShareURL();
+    const text=encodeURIComponent('Someone wrote me a love letter with Wax & Words 💌');
+    window.open('https://twitter.com/intent/tweet?text='+text+'&url='+encodeURIComponent(url),'_blank');
+});
+
+// Copy link
+document.getElementById('btn-share-cp').addEventListener('click',()=>{
+    const url=buildShareURL();
+    navigator.clipboard.writeText(url).then(()=>showToast('Link copied! Send it to someone special 💌'));
+});
+
+// ===== RECEIVED LETTER (from URL hash) =====
+function checkForReceivedLetter(){
+    const hash=window.location.hash;
+    if(!hash.startsWith('#letter='))return;
+    try{
+        const payload=hash.replace('#letter=','');
+        const data=JSON.parse(decodeURIComponent(escape(atob(payload))));
+        document.getElementById('r-to').textContent=data.to;
+        document.getElementById('r-body').textContent=data.body;
+        document.getElementById('r-sign').textContent=data.sign;
+        document.getElementById('received-overlay').classList.add('active');
+        // Hide all pages
+        document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    }catch(e){ console.warn('Invalid letter link'); }
+}
+checkForReceivedLetter();
+
+document.getElementById('btn-write-back').addEventListener('click',()=>{
+    document.getElementById('received-overlay').classList.remove('active');
+    window.location.hash='';
+    goTo('p2');
+});
+
+// ===== P4 CLOTHESLINE =====
+const COMM=[
+    {icon:"🌹",label:"To Ananya",sub:"Classic",tone:"classic",txt:"My dearest Ananya,\n\nI don't know when it started — maybe it was always there. When you laugh at terrible puns, the whole room lights up. I notice the way you always fix your hair behind your left ear. Even when you lecture me about my sleep schedule, I just think: there's no one else I'd rather be lectured by.\n\nCompletely,"},
+    {icon:"⚔️",label:"To Player 2",sub:"Gamer",tone:"gamer",txt:"Dear Player 2,\n\nI've been meaning to say this for a while. When you rage-quit and then immediately rejoin, it's like finding a legendary drop in a game I'd almost given up on. The way you whisper strategies to yourself is your hidden stat — I noticed it immediately.\n\nGG WP,\nPlayer 1"},
+    {icon:"🎬",label:"Mere Yaar Ko",sub:"Bollywood",tone:"bollywood",txt:"Picture abhi baaki hai dost!\n\nWhen you dance in the kitchen, mere dil mein koi filmi gaana bajne lagta hai. And the way you always cry at movie trailers? That's the slow motion scene.\n\nEven when you put too much mirchi in everything — main bas sochta hoon: yeh meri heroine hai.\n\nBas tumhara,"},
+    {icon:"🔬",label:"To Subject 7",sub:"Sci-Fi",tone:"scifi",txt:"I've run the simulation 14 million times.\n\nObserving you talk to houseplants generates more energy than a small star. Your tendency to name every electronic device only reinforces my hypothesis: you are a beautiful, chaotic, unreproducible experiment.\n\nAcross all timelines,\nYours,"},
+];
+
+function buildClothesline(){
+    const cl=document.getElementById('clothesline');
+    cl.querySelectorAll('.hang-env').forEach(e=>e.remove());
+    const total=COMM.length;
+    const spacing=100/(total+1);
+
+    COMM.forEach((item,i)=>{
+        const el=document.createElement('div');
+        el.className='hang-env';
+        el.style.left=`${spacing*(i+1)-5}%`;
+        el.style.animationDelay=`${i*0.7}s`;
+        el.innerHTML=`<div class="hang-pin"></div><div class="hang-card"><div class="hang-icon">${item.icon}</div><div class="hang-label">${item.label}</div><div class="hang-sub">${item.sub}</div></div>`;
+        el.onclick=()=>{
+            iA();playNote(440,1);
+            document.getElementById('modal-text').textContent=item.txt;
+            document.getElementById('modal').style.display='flex';
+        };
+        cl.appendChild(el);
+    });
+}
+buildClothesline();
+</script>
+</body>
+</html>
